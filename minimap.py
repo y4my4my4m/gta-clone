@@ -17,7 +17,7 @@ class Minimap:
         minimap_y = self.y + (world_y * self.scale_y)
         return int(minimap_x), int(minimap_y)
     
-    def render(self, screen, player, vehicles, npcs, police):
+    def render(self, screen, player, vehicles, npcs, police, police_cars=None):
         """Render the minimap"""
         # Draw background
         pygame.draw.rect(screen, (20, 20, 20, 180), 
@@ -37,11 +37,18 @@ class Minimap:
                 nx, ny = self.world_to_minimap(npc.x, npc.y)
                 pygame.draw.circle(screen, (0, 255, 0), (nx, ny), 1)
         
-        # Draw police
+        # Draw on-foot police
         for cop in police:
             if cop.active:
                 px, py = self.world_to_minimap(cop.x, cop.y)
-                pygame.draw.circle(screen, (0, 0, 255), (px, py), 3)
+                pygame.draw.circle(screen, (0, 150, 255), (px, py), 3)
+        
+        # Draw police cars (brighter blue)
+        if police_cars:
+            for cop_car in police_cars:
+                if cop_car.active:
+                    cx, cy = self.world_to_minimap(cop_car.x, cop_car.y)
+                    pygame.draw.circle(screen, (0, 100, 255), (cx, cy), 4)
         
         # Draw player
         if player.in_car:

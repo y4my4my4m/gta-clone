@@ -37,12 +37,17 @@ A top-down open-world action game inspired by classic GTA games, built with Pyga
 ### In Vehicle
 - **W** - Accelerate forward
 - **S** - Brake/Reverse
-- **A/D** - Turn (only works when moving)
-- **Left Shift** - Handbrake drift
+- **A/D** - Turn (works at any speed, tighter when faster)
+- **Left Shift** - Handbrake (sharp 90° turns, GTA2 style!)
+- **Mouse** - Aim for drive-by shooting
+- **Left Click** - Shoot from car window (drive-by!)
 - **Space** - Exit vehicle
 
 ## Gameplay Tips
-- 💵 Earn money by eliminating NPCs ($10-50) or police ($100)
+- 💵 Earn money by eliminating NPCs ($10-50) or police ($100-200)
+- 🚗 **Vehicle collisions** - cars bounce off each other realistically
+- 🎯 **Drive-by shooting** - shoot while driving for maximum chaos!
+- 🚔 Police exit their cars when chasing you on foot
 - ⚠️ Higher wanted levels spawn more aggressive police
 - 🚗 Use vehicles for faster movement and ramming enemies
 - ❤️ Watch your health - you respawn when it reaches 0 but lose wanted level

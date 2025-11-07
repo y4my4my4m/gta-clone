@@ -5,6 +5,7 @@ from npc import NPC
 from background import Background
 from particle import ParticleSystem
 from police import Police
+from police_car import PoliceCar
 from minimap import Minimap
 import random
 import pygame
@@ -37,6 +38,7 @@ class Game:
         # New gameplay systems
         self.particle_system = ParticleSystem()
         self.police = []  # Police that chase the player
+        self.police_cars = []  # Police cars that chase the player
         self.police_bullets = []  # Bullets from police
         self.spawn_timer = 0
         self.screen_width = screen_width
@@ -50,11 +52,16 @@ class Game:
         # Spawn police based on wanted level
         wanted_level = int(self.player.wanted_level)
         max_police = wanted_level * 2
+        total_police = len(self.police) + len(self.police_cars)
         
-        if len(self.police) < max_police:
+        if total_police < max_police:
             self.spawn_timer += 1
             if self.spawn_timer > 120:  # Spawn every 2 seconds
-                self.spawn_police()
+                # 70% chance to spawn police car, 30% chance for on-foot police
+                if random.random() < 0.7:
+                    self.spawn_police_car()
+                else:
+                    self.spawn_police()
                 self.spawn_timer = 0
         
         # Update camera position based on vehicle if player is in car
@@ -69,6 +76,11 @@ class Game:
         
         for vehicle in self.vehicles:
             vehicle.update()
+        
+        # Check vehicle-to-vehicle collisions
+        for i, vehicle in enumerate(self.vehicles):
+            for other_vehicle in self.vehicles[i+1:]:
+                vehicle.check_collision(other_vehicle)
             
         for npc in self.npcs[:]:
             npc.update()
@@ -85,6 +97,12 @@ class Game:
             cop.update()
             if not cop.active:
                 self.police.remove(cop)
+        
+        # Update police cars
+        for cop_car in self.police_cars[:]:
+            cop_car.update()
+            if not cop_car.active:
+                self.police_cars.remove(cop_car)
         
         # Update police bullets
         for bullet in self.police_bullets[:]:
@@ -127,6 +145,21 @@ class Game:
         
         self.police.append(Police(x, y, self, self.player))
     
+    def spawn_police_car(self):
+        """Spawn police car near the player but off-screen"""
+        if self.player.in_car:
+            px, py = self.player.car.x, self.player.car.y
+        else:
+            px, py = self.player.world_x, self.player.world_y
+        
+        # Spawn off-screen
+        angle = random.uniform(0, 360)
+        distance = random.uniform(800, 1200)
+        x = px + distance * pygame.math.Vector2(1, 0).rotate(angle).x
+        y = py + distance * pygame.math.Vector2(1, 0).rotate(angle).y
+        
+        self.police_cars.append(PoliceCar(x, y, self, self.player))
+    
     def respawn_player(self):
         """Respawn player with reset stats"""
         self.player.health = self.player.max_health
@@ -137,6 +170,7 @@ class Game:
         self.player.car = None
         self.player.hidden = False
         self.police.clear()
+        self.police_cars.clear()
         self.police_bullets.clear()
 
     def render(self, screen):
@@ -163,6 +197,10 @@ class Game:
         for cop in self.police:
             cop.render(screen, self.camera)
         
+        # Render police cars
+        for cop_car in self.police_cars:
+            cop_car.render(screen, self.camera)
+        
         # Render police bullets
         for bullet in self.police_bullets:
             screen_x = bullet['x'] - self.camera.x
@@ -173,7 +211,7 @@ class Game:
         self.render_hud(screen)
         
         # Render minimap
-        self.minimap.render(screen, self.player, self.vehicles, self.npcs, self.police)
+        self.minimap.render(screen, self.player, self.vehicles, self.npcs, self.police, self.police_cars)
     
     def render_hud(self, screen):
         """Render heads-up display"""

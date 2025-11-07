@@ -67,6 +67,15 @@ class Police:
                     self.game.particle_system.create_explosion(self.x, self.y)
                     return
         
+        # Check for vehicle collisions
+        for vehicle in self.game.vehicles:
+            if self.rect.colliderect(vehicle.rect) and abs(vehicle.speed) > 1.5:
+                self.active = False
+                self.game.player.add_money(100)
+                self.game.particle_system.create_blood_splatter(self.x, self.y, count=30)
+                self.game.particle_system.create_explosion(self.x, self.y)
+                return
+        
         # Rotate the image
         self.rotated_image = pygame.transform.rotate(self.image, -self.direction)
         center = self.rotated_image.get_rect().center

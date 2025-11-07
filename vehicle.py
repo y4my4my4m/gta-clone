@@ -8,9 +8,9 @@ class Vehicle:
         self.pos_y = 0
         self.speed = 0
         self.acceleration = 0
-        self.brake_acceleration = -0.8  # Negative value for braking
-        self.max_speed = 8  # Increased max speed for more fun
-        self.max_reverse_speed = -4  # Max reverse speed
+        self.brake_acceleration = -0.5  # GTA2-style lighter braking
+        self.max_speed = 8  # GTA2 had moderate speeds
+        self.max_reverse_speed = -3  # Slower reverse like GTA2
         self.image = pygame.image.load("img/vehicle.png")  # Load the vehicle image
         self.image = pygame.transform.scale(self.image, (125, 76))
         # Update rect after scaling
@@ -20,7 +20,8 @@ class Vehicle:
         self.occupied = False  # Whether the car is occupied by a player
         self.direction = 0  # Initial direction in degrees
         self.rotated_image = self.image
-        self.drift_factor = 0  # Add drift mechanics
+        self.turn_speed = 4.0  # GTA2 had tight turning
+        self.sliding = False  # Track if car is sliding
         self.x2 = 0
         self.y2 = 0
 
@@ -32,55 +33,83 @@ class Vehicle:
 
         # Check if the car is occupied by a player
         if self.occupied:
-            # Update the car's position based on the player's input
+            # GTA2-style controls
             keys = pygame.key.get_pressed()
             
-            # Improved turning - only allow when moving
-            turning_ability = abs(self.speed) / 2
-            if abs(self.speed) > 0.5:  # Only allow turning if the car is moving
-                if keys[pygame.K_a]:
-                    self.direction -= turning_ability * 2
-                if keys[pygame.K_d]:
-                    self.direction += turning_ability * 2
-            
-            # Update the car's acceleration based on the player's input
+            # Acceleration and braking (GTA2 style - always responsive)
             if keys[pygame.K_w]:
-                self.acceleration += 0.3  # Faster acceleration
+                self.acceleration = 0.25  # Constant acceleration like GTA2
             elif keys[pygame.K_s]:
-                if self.speed > 0:
-                    self.acceleration = self.brake_acceleration  # Apply braking
+                if self.speed > 0.2:
+                    # Brake when moving forward
+                    self.acceleration = self.brake_acceleration
                 else:
-                    self.acceleration -= 0.2  # Reverse
+                    # Reverse
+                    self.acceleration = -0.15
             else:
-                self.acceleration *= 0.85  # Gradual deceleration
-                
-            # Handbrake drift
-            if keys[pygame.K_LSHIFT] and abs(self.speed) > 2:
-                self.drift_factor = 0.5
-                self.speed *= 0.95  # Slow down during drift
+                # Natural friction when no input (GTA2 coasts a bit)
+                self.acceleration = 0
+            
+            # GTA2-style turning - always works, tighter when moving faster
+            if keys[pygame.K_a]:
+                if abs(self.speed) > 0.3:
+                    # Turn rate increases with speed
+                    turn_rate = self.turn_speed * min(1.5, abs(self.speed) / 3)
+                    if self.speed > 0:
+                        self.direction -= turn_rate
+                    else:
+                        self.direction += turn_rate  # Reverse turning
+                else:
+                    # Slow turning when nearly stopped
+                    self.direction -= 2
+                    
+            if keys[pygame.K_d]:
+                if abs(self.speed) > 0.3:
+                    turn_rate = self.turn_speed * min(1.5, abs(self.speed) / 3)
+                    if self.speed > 0:
+                        self.direction += turn_rate
+                    else:
+                        self.direction -= turn_rate
+                else:
+                    self.direction += 2
+            
+            # Handbrake (GTA2 style - instant 90 degree turns)
+            if keys[pygame.K_LSHIFT] and abs(self.speed) > 1:
+                self.sliding = True
+                self.speed *= 0.92  # Lose speed while sliding
+                # Extra sharp turning while handbraking
+                if keys[pygame.K_a]:
+                    self.direction -= 6
+                if keys[pygame.K_d]:
+                    self.direction += 6
             else:
-                self.drift_factor *= 0.9
+                self.sliding = False
         else:
-            self.acceleration *= 0.9  # Reset acceleration if not occupied
-            self.drift_factor *= 0.9
+            self.acceleration = 0
+            self.sliding = False
 
         
         self.speed += self.acceleration
+        
+        # GTA2-style friction - strong deceleration when not accelerating
+        if abs(self.acceleration) < 0.1:
+            self.speed *= 0.94  # Stronger friction like GTA2
+        else:
+            self.speed *= 0.98  # Light friction when accelerating
+        
+        # Stop completely if very slow (prevents drifting)
+        if abs(self.speed) < 0.05:
+            self.speed = 0
+        
+        # Move in direction
         self.x += self.speed * math.cos(math.radians(self.direction))
         self.y += self.speed * math.sin(math.radians(self.direction))
-        
-        # Apply friction to slow down the car
-        self.speed *= 0.98
         
         # Limit the speed to the maximum speed
         if self.speed > self.max_speed:
             self.speed = self.max_speed
         elif self.speed < self.max_reverse_speed:
             self.speed = self.max_reverse_speed
-            
-        # Limit acceleration
-        self.acceleration = min(1.5, self.acceleration)
-        self.acceleration = max(-1, self.acceleration)
 
 
         # Rotate the car image
@@ -89,6 +118,38 @@ class Vehicle:
         center = self.rotated_image.get_rect().center
         self.x2 = self.x - center[0]
         self.y2 = self.y - center[1]
+        
+    def check_collision(self, other_vehicle):
+        """Check if this vehicle collides with another and handle collision"""
+        if self.rect.colliderect(other_vehicle.rect):
+            # Calculate collision response
+            dx = other_vehicle.x - self.x
+            dy = other_vehicle.y - self.y
+            distance = math.sqrt(dx**2 + dy**2)
+            
+            if distance > 0:
+                # Normalize
+                dx /= distance
+                dy /= distance
+                
+                # Separate vehicles
+                overlap = (self.rect.width + other_vehicle.rect.width) / 2 - distance
+                if overlap > 0:
+                    self.x -= dx * overlap * 0.5
+                    self.y -= dy * overlap * 0.5
+                    other_vehicle.x += dx * overlap * 0.5
+                    other_vehicle.y += dy * overlap * 0.5
+                    
+                # Transfer momentum (simplified)
+                self_speed = self.speed
+                other_speed = other_vehicle.speed
+                
+                # Both vehicles bounce back
+                self.speed *= -0.3
+                other_vehicle.speed *= -0.3
+                
+                return True
+        return False
 
         # # Keep the car within the bounds of the screen
         # if self.x < 0:

@@ -42,6 +42,14 @@ class Player:
             self.y = self.car.y
             self.world_x = self.car.x
             self.world_y = self.car.y
+            
+            # Still allow aiming with mouse for drive-by shooting
+            mouse_x, mouse_y = pygame.mouse.get_pos()
+            screen_x = self.world_x - camera.x
+            screen_y = self.world_y - camera.y
+            dx = mouse_x - screen_x
+            dy = mouse_y - screen_y
+            self.direction = math.degrees(math.atan2(dy, dx))
         else:
             # Get the mouse position for rotation
             mouse_x, mouse_y = pygame.mouse.get_pos()
@@ -53,7 +61,7 @@ class Player:
             # Calculate angle to mouse
             dx = mouse_x - screen_x
             dy = mouse_y - screen_y
-            self.direction = math.degrees(math.atan2(-dy, dx))
+            self.direction = math.degrees(math.atan2(dy, dx))
 
             # Move the player in world coordinates
             keys = pygame.key.get_pressed()
@@ -85,10 +93,10 @@ class Player:
                 # Create a white tinted version
                 tinted_image = self.image.copy()
                 tinted_image.fill((255, 255, 255, 128), special_flags=pygame.BLEND_RGBA_ADD)
-                rotated_image = pygame.transform.rotate(tinted_image, self.direction)
+                rotated_image = pygame.transform.rotate(tinted_image, -self.direction)
             else:
-                # Rotate the player image
-                rotated_image = pygame.transform.rotate(self.image, self.direction)
+                # Rotate the player image (negative to flip direction)
+                rotated_image = pygame.transform.rotate(self.image, -self.direction)
             
             # Get the rect of the rotated image
             rotated_rect = rotated_image.get_rect(center=(screen_x, screen_y))
@@ -119,10 +127,14 @@ class Player:
 
     def shoot(self):
         """Shoot a bullet in the direction the player is facing"""
-        if not self.in_car:
+        # Can shoot on foot OR from car (drive-by shooting!)
+        if self.in_car:
+            # Shoot from car position
+            shot_fired = self.weapon.shoot(self.car.x, self.car.y, self.direction)
+        else:
+            # Shoot on foot
             shot_fired = self.weapon.shoot(self.world_x, self.world_y, self.direction)
-            return shot_fired
-        return False
+        return shot_fired
         
     def take_damage(self, damage):
         """Take damage if not invincible"""
