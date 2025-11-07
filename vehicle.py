@@ -8,8 +8,9 @@ class Vehicle:
         self.pos_y = 0
         self.speed = 0
         self.acceleration = 0
-        self.brake_acceleration = -0.6  # Negative value for braking
-        self.max_speed = 2  # Speed in pixels per frame
+        self.brake_acceleration = -0.8  # Negative value for braking
+        self.max_speed = 8  # Increased max speed for more fun
+        self.max_reverse_speed = -4  # Max reverse speed
         self.image = pygame.image.load("img/vehicle.png")  # Load the vehicle image
         self.image = pygame.transform.scale(self.image, (125, 76))
         # Update rect after scaling
@@ -19,7 +20,7 @@ class Vehicle:
         self.occupied = False  # Whether the car is occupied by a player
         self.direction = 0  # Initial direction in degrees
         self.rotated_image = self.image
-
+        self.drift_factor = 0  # Add drift mechanics
         self.x2 = 0
         self.y2 = 0
 
@@ -33,30 +34,53 @@ class Vehicle:
         if self.occupied:
             # Update the car's position based on the player's input
             keys = pygame.key.get_pressed()
-            if self.speed > -4:  # Only allow turning if the car is moving
+            
+            # Improved turning - only allow when moving
+            turning_ability = abs(self.speed) / 2
+            if abs(self.speed) > 0.5:  # Only allow turning if the car is moving
                 if keys[pygame.K_a]:
-                    self.direction -= self.speed / 2 
+                    self.direction -= turning_ability * 2
                 if keys[pygame.K_d]:
-                    self.direction += self.speed / 2
+                    self.direction += turning_ability * 2
+            
             # Update the car's acceleration based on the player's input
             if keys[pygame.K_w]:
-                self.acceleration += 0.1
-            if keys[pygame.K_s]:
-                self.acceleration = self.brake_acceleration  # Apply braking acceleration
+                self.acceleration += 0.3  # Faster acceleration
+            elif keys[pygame.K_s]:
+                if self.speed > 0:
+                    self.acceleration = self.brake_acceleration  # Apply braking
+                else:
+                    self.acceleration -= 0.2  # Reverse
             else:
-                self.acceleration *= 0.9  # Reset acceleration if S key is not pressed
+                self.acceleration *= 0.85  # Gradual deceleration
+                
+            # Handbrake drift
+            if keys[pygame.K_LSHIFT] and abs(self.speed) > 2:
+                self.drift_factor = 0.5
+                self.speed *= 0.95  # Slow down during drift
+            else:
+                self.drift_factor *= 0.9
         else:
-            self.acceleration *= 0.9  # Reset acceleration if S key is not pressed
+            self.acceleration *= 0.9  # Reset acceleration if not occupied
+            self.drift_factor *= 0.9
 
+        
         self.speed += self.acceleration
         self.x += self.speed * math.cos(math.radians(self.direction))
         self.y += self.speed * math.sin(math.radians(self.direction))
+        
         # Apply friction to slow down the car
-        self.speed *= 0.9
+        self.speed *= 0.98
+        
         # Limit the speed to the maximum speed
-        self.speed = max(self.speed, -self.max_speed)
-        self.acceleration = min(1, self.acceleration)
-        self.acceleration = max(0, self.acceleration)
+        if self.speed > self.max_speed:
+            self.speed = self.max_speed
+        elif self.speed < self.max_reverse_speed:
+            self.speed = self.max_reverse_speed
+            
+        # Limit acceleration
+        self.acceleration = min(1.5, self.acceleration)
+        self.acceleration = max(-1, self.acceleration)
 
 
         # Rotate the car image

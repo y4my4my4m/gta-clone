@@ -31,11 +31,6 @@ while running:
                 debug = not debug
             if event.key == pygame.K_SPACE:
                 # Check if the player is colliding with any cars
-                # for car in game.vehicles:
-                #     if game.player.rect.colliderect(car.rect):
-                #         # The player is colliding with a car, so interact with it
-                #         game.player.interact_with_car(car)
-                # Check if the player is colliding with any cars# In main.py, replace the car collision check with:
                 for car in game.vehicles:
                     # Calculate screen-space positions for both player and car
                     player_screen_x = game.player.world_x - game.camera.x
@@ -49,6 +44,16 @@ while running:
                     
                     if player_rect.colliderect(car_rect):
                         game.player.interact_with_car(car)
+        elif event.type == pygame.MOUSEBUTTONDOWN:
+            if event.button == 1:  # Left mouse button
+                # Shoot!
+                if game.player.shoot():
+                    game.particle_system.create_muzzle_flash(
+                        game.player.world_x, 
+                        game.player.world_y, 
+                        game.player.direction
+                    )
+    
     # Update game state
     game.update()
 

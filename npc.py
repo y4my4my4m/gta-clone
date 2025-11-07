@@ -16,9 +16,33 @@ class NPC:
         self.rotated_image = self.image
         self.game = game
         self.dead = False
+        self.health = 50
+        self.max_health = 50
+        self.money_value = random.randint(10, 50)  # Money dropped when killed
 
     def update(self):
+        if self.dead:
+            return
+            
         self.hit_by_vehicle()  # Check if the NPC is being hit by a vehicle
+        
+        # Check for bullet collisions
+        for bullet in self.game.player.weapon.bullets[:]:
+            bullet_rect = bullet.get_rect()
+            if self.rect.colliderect(bullet_rect):
+                self.health -= 25
+                bullet.active = False
+                if bullet in self.game.player.weapon.bullets:
+                    self.game.player.weapon.bullets.remove(bullet)
+                self.game.particle_system.create_blood_splatter(self.x, self.y)
+                self.game.player.increase_wanted_level(0.5)
+                
+                if self.health <= 0:
+                    self.dead = True
+                    self.game.player.add_money(self.money_value)
+                    self.game.particle_system.create_blood_splatter(self.x, self.y, count=30)
+                    return
+        
         # Check for collisions with vehicles
         for vehicle in self.game.vehicles:
             if self.rect.colliderect(vehicle.rect):
@@ -51,6 +75,9 @@ class NPC:
     def hit_by_vehicle(self):
         # Check if the NPC's rect is colliding with a vehicle's rect
         for vehicle in self.game.vehicles:
-            if self.rect.colliderect(vehicle.rect):
+            if self.rect.colliderect(vehicle.rect) and abs(vehicle.speed) > 1:
                 self.dead = True  # Set the NPC's dead flag to True
+                self.game.particle_system.create_blood_splatter(self.x, self.y, count=25)
+                self.game.player.add_money(self.money_value)
+                self.game.player.increase_wanted_level(1)
 
